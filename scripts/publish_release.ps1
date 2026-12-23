@@ -167,8 +167,12 @@ $Tag = "v$CleanVersion"
 Write-Host "==> Publishing release $Tag to https://github.com/$Repo ..." -ForegroundColor Cyan
 
 $releaseExists = $false
-& $GhPath release view $Tag --repo $Repo *> $null
-if ($LASTEXITCODE -eq 0) {
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+& $GhPath release view $Tag --repo $Repo 2>&1 | Out-Null
+$viewExit = $LASTEXITCODE
+$ErrorActionPreference = $prevEap
+if ($viewExit -eq 0) {
     $releaseExists = $true
 }
 
