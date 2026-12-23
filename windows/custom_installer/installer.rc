@@ -1,0 +1,11 @@
+#include <windows.h>
+
+IDI_APPICON ICON "..\\runner\\resources\\app_icon.ico"
+101 RCDATA "..\\installer\\LICENSE_AGPLv3.txt"
+103 RCDATA "..\\..\\assets\\icon.png"
+104 RCDATA "fonts\\Outfit-Regular.ttf"
+105 RCDATA "fonts\\Outfit-Bold.ttf"
+#ifdef HAS_INNO_PAYLOAD
+102 RCDATA "..\\..\\installer\\BeatBoss-win64-2.0.8.exe"
+#endif
+

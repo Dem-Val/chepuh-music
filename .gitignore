@@ -1,0 +1,58 @@
+
+# Misc
+*.class
+*.log
+*.lock
+*.ctxt
+TV_PLAN.md
+# Flutter/Dart/Pub
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+.pubdoc/
+tv-sync/
+build/
+flutter_*.png
+flutter_*.jpg
+
+# Editor
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# Sensitive
+lib/core/services/spotify_service.dart
+
+# Build Artifacts
+/dist/
+/installers/
+/ChePuh Music/
+*.exe
+*.msi
+*.apk
+*.aab
+/windows/flutter/ephemeral/
+/android/.gradle/
+/android/app/build/
+/build/
+
+# Remote Server
+dab-sync-server/
+
+dash_test_app/
+temp_repo/
+monochrome_temp/
+record.xml
+serve_wasm.py
+serve_web.bat
+.metadata
+devtools_options.yaml
+.agents/
+sample_js_plugin_repo/
+gdrive-cloudlibrary-plugin-beatboss/
+.wrangler/

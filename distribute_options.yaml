@@ -1,0 +1,23 @@
+output: dist/
+releases:
+  - name: production
+    jobs:
+      - name: linux-deb
+        package:
+          platform: linux
+          target: deb
+          build_args:
+            dart-define:
+              APP_VERSION: 2.0.0
+        # Config for the DEB installer
+        package_id: com.beatboss.app
+        app_name: beatboss
+        display_name: BeatBoss
+        maintainer: TheVolecitor
+      
+      - name: linux-appimage
+        package:
+          platform: linux
+          target: appimage
+        app_name: beatboss
+        display_name: BeatBoss

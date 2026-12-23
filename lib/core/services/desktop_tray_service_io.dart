@@ -1,0 +1,378 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:tray_manager/tray_manager.dart';
+import 'package:window_manager/window_manager.dart';
+
+import '../utils/linux_memory_trim.dart';
+import 'audio_player_service.dart';
+import 'settings_service.dart';
+
+class DesktopTrayService extends ChangeNotifier
+    with WindowListener, TrayListener {
+  SettingsService? _settings;
+  AudioPlayerService? _player;
+  bool _initialized = false;
+  bool _lastCloseToTray = false;
+  bool _isMiniPlayer = false;
+  Rect? _savedBounds;
+
+  bool get isSupported => Platform.isWindows || Platform.isLinux;
+  bool get isMiniPlayer => _isMiniPlayer;
+
+  Future<void> init({
+    required SettingsService settings,
+    required AudioPlayerService player,
+  }) async {
+    if (!isSupported || _initialized) return;
+    _settings = settings;
+    _player = player;
+    _lastCloseToTray = settings.closeToTray;
+
+    try {
+      await windowManager.ensureInitialized();
+      windowManager.addListener(this);
+      await windowManager.setPreventClose(_lastCloseToTray);
+      if (Platform.isWindows) {
+        await windowManager.setTitleBarStyle(
+          TitleBarStyle.hidden,
+          windowButtonVisibility: false,
+        );
+      }
+
+      trayManager.addListener(this);
+      await trayManager.setIcon(
+        Platform.isWindows ? 'assets/tray_icon.ico' : 'assets/tray_icon.png',
+      );
+      if (Platform.isWindows) {
+        await trayManager.setToolTip('ChePuh Launcher');
+      }
+      await _rebuildMenu();
+
+      settings.addListener(_onSettingsChanged);
+      _initialized = true;
+    } catch (e) {
+      print('[DesktopTray] Init error: $e');
+    }
+  }
+
+  void _onSettingsChanged() {
+    final s = _settings;
+    if (s == null) return;
+    if (s.closeToTray != _lastCloseToTray) {
+      _lastCloseToTray = s.closeToTray;
+      windowManager.setPreventClose(_lastCloseToTray);
+    }
+  }
+
+  Future<void> _rebuildMenu() async {
+    final menu = Menu(
+      items: [
+        MenuItem(
+          key: 'show',
+          label: 'Show ChePuh Launcher',
+        ),
+        MenuItem(
+          key: 'miniplayer',
+          label: 'Show Miniplayer',
+        ),
+        MenuItem.separator(),
+        MenuItem(
+          key: 'play_pause',
+          label: 'Play / Pause',
+        ),
+        MenuItem(
+          key: 'next',
+          label: 'Next Track',
+        ),
+        MenuItem(
+          key: 'prev',
+          label: 'Previous Track',
+        ),
+        MenuItem.separator(),
+        MenuItem(
+          key: 'close',
+          label: 'Close ChePuh Launcher',
+        ),
+      ],
+    );
+    await trayManager.setContextMenu(menu);
+  }
+
+  Future<void> _showWindow() async {
+    await windowManager.show();
+    await windowManager.focus();
+  }
+
+  Future<void> enterMiniPlayer() async {
+    if (!isSupported) return;
+    try {
+      await windowManager.ensureInitialized();
+      if (!await windowManager.isVisible()) {
+        await windowManager.show();
+      }
+      if (await windowManager.isMinimized()) {
+        await windowManager.restore();
+      }
+      if (await windowManager.isMaximized()) {
+        await windowManager.unmaximize();
+      }
+      if (!_isMiniPlayer) {
+        _savedBounds = await windowManager.getBounds();
+        // Switch UI to compact MiniPlayerView before shrinking the window so
+        // heavy fullscreen layers/textures unmount cleanly first.
+        _isMiniPlayer = true;
+        notifyListeners();
+        await Future<void>.delayed(const Duration(milliseconds: 32));
+      }
+      await windowManager.setMinimumSize(const Size(300, 112));
+      await windowManager.setTitleBarStyle(
+        TitleBarStyle.hidden,
+        windowButtonVisibility: false,
+      );
+      if (Platform.isLinux) {
+        // GTK/WM reconfigures asynchronously after toggling window decorations.
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+      }
+      final savedMini = _settings?.miniPlayerBounds;
+      if (savedMini != null) {
+        await windowManager.setBounds(savedMini);
+      } else {
+        await windowManager.setSize(const Size(368, 128));
+        await windowManager.setAlignment(Alignment.bottomRight);
+      }
+      final pin = _settings?.miniPlayerAlwaysOnTop ?? true;
+      final skipTb = _settings?.miniPlayerSkipTaskbar ?? false;
+      await windowManager.setAlwaysOnTop(pin);
+      try {
+        await windowManager.setSkipTaskbar(skipTb);
+      } catch (_) {}
+      await windowManager.show();
+      await windowManager.focus();
+    } catch (e) {
+      print('[DesktopTray] enterMiniPlayer error: $e');
+    }
+  }
+
+  Future<void> exitMiniPlayer() async {
+    if (!isSupported) return;
+    try {
+      if (!await windowManager.isVisible()) {
+        await windowManager.show();
+      }
+      await windowManager.setAlwaysOnTop(false);
+      try {
+        await windowManager.setSkipTaskbar(false);
+      } catch (_) {}
+      await windowManager.setTitleBarStyle(
+        Platform.isWindows ? TitleBarStyle.hidden : TitleBarStyle.normal,
+        windowButtonVisibility: !Platform.isWindows,
+      );
+      await windowManager.setMinimumSize(const Size(400, 500));
+      if (Platform.isLinux) {
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+      }
+      final bounds = _savedBounds;
+      if (bounds != null && bounds.width >= 400 && bounds.height >= 400) {
+        await windowManager.setBounds(bounds);
+      } else {
+        await windowManager.setSize(const Size(1280, 720));
+        await windowManager.center();
+      }
+      await windowManager.show();
+      await windowManager.focus();
+      _isMiniPlayer = false;
+      notifyListeners();
+    } catch (e) {
+      print('[DesktopTray] exitMiniPlayer error: $e');
+    }
+  }
+
+  Future<void> toggleMiniPlayer() async {
+    if (_isMiniPlayer) {
+      await exitMiniPlayer();
+    } else {
+      await enterMiniPlayer();
+    }
+  }
+
+  void startDragging() {
+    if (!isSupported) return;
+    windowManager.startDragging();
+  }
+
+  Future<void> minimizeWindow() async {
+    if (!isSupported) return;
+    await windowManager.minimize();
+  }
+
+  Future<void> toggleMaximizeWindow() async {
+    if (!isSupported) return;
+    if (await windowManager.isMaximized()) {
+      await windowManager.unmaximize();
+    } else {
+      await windowManager.maximize();
+    }
+  }
+
+  void _trimMemoryOnHide() {
+    try {
+      PaintingBinding.instance.imageCache.clear();
+      PaintingBinding.instance.imageCache.clearLiveImages();
+    } catch (_) {}
+    trimLinuxMemory();
+  }
+
+  Future<void> closeWindow() async {
+    if (!isSupported) return;
+    if (_settings?.closeToTray ?? false) {
+      await windowManager.hide();
+      _trimMemoryOnHide();
+    } else {
+      await quitApp();
+    }
+  }
+
+  void startResizingLeft() {
+    if (!isSupported) return;
+    windowManager.startResizing(ResizeEdge.left);
+  }
+
+  void startResizingRight() {
+    if (!isSupported) return;
+    windowManager.startResizing(ResizeEdge.right);
+  }
+
+  void startResizingBottom() {
+    if (!isSupported) return;
+    windowManager.startResizing(ResizeEdge.bottom);
+  }
+
+  void startResizingBottomLeft() {
+    if (!isSupported) return;
+    windowManager.startResizing(ResizeEdge.bottomLeft);
+  }
+
+  void startResizingBottomRight() {
+    if (!isSupported) return;
+    windowManager.startResizing(ResizeEdge.bottomRight);
+  }
+
+  Future<void> setMiniPlayerAlwaysOnTop(bool value) async {
+    await _settings?.setMiniPlayerAlwaysOnTop(value);
+    if (isSupported && _isMiniPlayer) {
+      try {
+        await windowManager.setAlwaysOnTop(value);
+      } catch (_) {}
+    }
+    notifyListeners();
+  }
+
+  Future<void> setMiniPlayerSkipTaskbar(bool value) async {
+    await _settings?.setMiniPlayerSkipTaskbar(value);
+    if (isSupported && _isMiniPlayer) {
+      try {
+        await windowManager.setSkipTaskbar(value);
+      } catch (_) {}
+    }
+    notifyListeners();
+  }
+
+  @override
+  void onWindowMoved() {
+    _persistMiniBounds();
+  }
+
+  @override
+  void onWindowResized() {
+    _persistMiniBounds();
+  }
+
+  Future<void> _persistMiniBounds() async {
+    if (!_isMiniPlayer || !isSupported) return;
+    try {
+      final bounds = await windowManager.getBounds();
+      if (bounds.width >= 280 && bounds.height >= 100) {
+        await _settings?.setMiniPlayerBounds(bounds);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> hideToTray() async {
+    if (!isSupported) return;
+    await windowManager.hide();
+    _trimMemoryOnHide();
+  }
+
+  Future<void> quitApp() async {
+    try {
+      await windowManager.setPreventClose(false);
+      await trayManager.destroy();
+      await windowManager.destroy();
+    } catch (_) {}
+    exit(0);
+  }
+
+  @override
+  void onWindowClose() async {
+    if (_settings?.closeToTray ?? false) {
+      await windowManager.hide();
+      _trimMemoryOnHide();
+    } else {
+      await quitApp();
+    }
+  }
+
+  @override
+  void onTrayIconMouseDown() {
+    if (Platform.isWindows) {
+      _showWindow();
+    } else {
+      trayManager.popUpContextMenu();
+    }
+  }
+
+  @override
+  void onTrayIconRightMouseDown() {
+    trayManager.popUpContextMenu();
+  }
+
+  @override
+  void onTrayMenuItemClick(MenuItem menuItem) {
+    switch (menuItem.key) {
+      case 'show':
+        if (_isMiniPlayer) {
+          exitMiniPlayer();
+        } else {
+          _showWindow();
+        }
+        break;
+      case 'miniplayer':
+        enterMiniPlayer();
+        break;
+      case 'play_pause':
+        _player?.togglePlayPause();
+        break;
+      case 'next':
+        _player?.nextTrack();
+        break;
+      case 'prev':
+        _player?.previousTrack();
+        break;
+      case 'close':
+        quitApp();
+        break;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_initialized) {
+      _settings?.removeListener(_onSettingsChanged);
+      windowManager.removeListener(this);
+      trayManager.removeListener(this);
+      _initialized = false;
+    }
+    super.dispose();
+  }
+}
