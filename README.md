@@ -4,7 +4,7 @@
 
 # ChePuh Music
 
-### Музыкальный лаунчер для Windows с умной «Моей волной», дизайном Dotify OLED, плавными переходами и совместным прослушиванием
+### Музыкальный лаунчер для Windows с умной «Моей волной», тёмным OLED-дизайном, плавными переходами и совместным прослушиванием
 
 <p>
   <a href="https://github.com/Dem-Val/chepuh-music/releases/latest"><img src="https://img.shields.io/github/v/release/Dem-Val/chepuh-music?style=for-the-badge&color=9b59ff&label=Релиз" alt="Последний релиз" /></a>
@@ -63,9 +63,9 @@
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>Оформление Dotify OLED</h3>
+      <h3>Фирменное OLED-оформление</h3>
       <ul>
-        <li>Современная тема <b>Dotify OLED</b> по умолчанию + 5 дополнительных стилей на выбор</li>
+        <li>Фирменная тёмная <b>OLED-тема</b> по умолчанию + 5 дополнительных стилей на выбор</li>
         <li>Живой FFT-шейдер волны (30 / 60 / 120 FPS) с настройкой интенсивности</li>
         <li>Визуализатор <b>NCS Ring</b> и автоматическое затемнение ярких обложек (Auto-Blackout)</li>
         <li>Плавная смена обложек, полноэкранный режим с горячими клавишами (<code>Space</code>, <code>←</code>/<code>→</code>, <code>Z</code>, <code>F</code>, <code>Esc</code>)</li>
