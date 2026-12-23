@@ -16,6 +16,7 @@ import '../../../core/theme/vibe_theme.dart';
 import '../../../core/utils/app_toast.dart';
 import '../../import/playlist_import_dialog.dart';
 import '../../player/visualizer_screen.dart';
+import '../../shared/artist_navigation.dart';
 import '../../shared/track_menu.dart';
 import '../../shared/universal_image.dart';
 import '../../wave/widgets/dotify_wave_canvas.dart';
@@ -993,10 +994,10 @@ class _DotifyRecentTileState extends State<_DotifyRecentTile> {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
+                    ClickableArtistText(
                       widget.track.artist,
+                      preferredAddonId: widget.track.addonId,
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: muted, fontSize: 11.5),
                     ),
                   ],
@@ -1112,10 +1113,10 @@ class _DotifyShelfCardState extends State<_DotifyShelfCard> {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              Text(
+              ClickableArtistText(
                 widget.track.artist,
+                preferredAddonId: widget.track.addonId,
                 maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: widget.isDark
                       ? DotifyTheme.inkSecondary

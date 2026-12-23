@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import '../shared/artist_navigation.dart';
 import '../shared/universal_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -155,11 +156,11 @@ class QueueList extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            subtitle: Text(
+            subtitle: ClickableArtistText(
               track.artist,
+              preferredAddonId: track.addonId,
               style: TextStyle(color: scheme.onSurfaceVariant),
               maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,

@@ -55,7 +55,7 @@ class AppUpdateInfo {
 
 class UpdateService extends ChangeNotifier {
   static const bool isFdroid = bool.fromEnvironment('FDROID', defaultValue: false);
-  static const String currentVersion = '2.1.0';
+  static const String currentVersion = '2.1.1';
   /// GitHub repository (`owner/repo`) used for universal auto-updates via
   /// GitHub Releases (`update.json` manifest with SHA-256 first, falling back
   /// to the GitHub Releases REST API). Leave empty to disable update checks.

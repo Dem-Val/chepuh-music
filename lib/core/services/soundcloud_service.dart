@@ -495,8 +495,18 @@ class SoundCloudService {
         customClientId: customClientId,
       ).catchError((_) => null),
       _getJson(
+        Uri.parse('$_apiBase/users/$artistId/toptracks')
+            .replace(queryParameters: {'limit': '30'}),
+        customClientId: customClientId,
+      ).catchError((_) => null),
+      _getJson(
         Uri.parse('$_apiBase/users/$artistId/tracks')
             .replace(queryParameters: {'limit': '30'}),
+        customClientId: customClientId,
+      ).catchError((_) => null),
+      _getJson(
+        Uri.parse('$_apiBase/users/$artistId/albums')
+            .replace(queryParameters: {'limit': '15'}),
         customClientId: customClientId,
       ).catchError((_) => null),
       _getJson(
@@ -511,18 +521,78 @@ class SoundCloudService {
     final base = parseArtist(user, addonId: addonId);
     if (base == null) return null;
 
+    final seenTrackIds = <String>{};
     final topTracks = <AddonTrack>[];
-    final trackCol = results[1] is Map ? results[1]['collection'] : null;
+
+    // Prefer SoundCloud's official /toptracks ordering first.
+    final topCol = results[1] is Map ? results[1]['collection'] : null;
+    if (topCol is List) {
+      for (final t in orderPlayableTracks(topCol, addonId: addonId, excludeSnipped: false)) {
+        if (seenTrackIds.add(t.id)) {
+          topTracks.add(t);
+        }
+      }
+    }
+
+    // Append any additional tracks sorted by playback count descending.
+    final trackCol = results[2] is Map ? results[2]['collection'] : null;
     if (trackCol is List) {
-      for (final raw in trackCol) {
+      final extra = orderPlayableTracks(trackCol, addonId: addonId, excludeSnipped: false)
+        ..sort((a, b) => (b.playbackCount ?? 0).compareTo(a.playbackCount ?? 0));
+      for (final t in extra) {
+        if (seenTrackIds.add(t.id)) {
+          topTracks.add(t);
+        }
+      }
+    }
+
+    // Keep non-snipped playable tracks ahead of snipped previews while
+    // preserving popularity order inside each group.
+    final orderedTopTracks = <AddonTrack>[
+      ...topTracks.where((t) => !t.isSnipped),
+      ...topTracks.where((t) => t.isSnipped),
+    ];
+
+    final albums = <AddonAlbum>[];
+    final albumCol = results[3] is Map ? results[3]['collection'] : null;
+    if (albumCol is List) {
+      for (final raw in albumCol) {
         if (raw is! Map) continue;
-        final t = parseTrack(Map<String, dynamic>.from(raw), addonId: addonId);
-        if (t != null) topTracks.add(t);
+        final map = Map<String, dynamic>.from(raw);
+        final id = map['id']?.toString() ?? '';
+        final title = map['title']?.toString().trim() ?? '';
+        if (id.isEmpty || title.isEmpty) continue;
+        final rawArtwork = map['artwork_url']?.toString();
+        String? fallbackArt;
+        final tracks = map['tracks'];
+        if ((rawArtwork == null || rawArtwork.isEmpty) && tracks is List) {
+          for (final item in tracks) {
+            if (item is Map && item['artwork_url'] is String) {
+              fallbackArt = item['artwork_url'] as String;
+              break;
+            }
+          }
+        }
+        final dateStr = (map['release_date'] ?? map['created_at'])?.toString();
+        final year = (dateStr != null && dateStr.length >= 4)
+            ? dateStr.substring(0, 4)
+            : null;
+        albums.add(
+          AddonAlbum(
+            id: id,
+            title: title,
+            artist: base.name,
+            artworkURL: upscaleArtwork(rawArtwork ?? fallbackArt),
+            trackCount: (map['track_count'] as num?)?.toInt(),
+            year: year,
+            addonId: addonId,
+          ),
+        );
       }
     }
 
     final playlists = <AddonPlaylist>[];
-    final plCol = results[2] is Map ? results[2]['collection'] : null;
+    final plCol = results[4] is Map ? results[4]['collection'] : null;
     if (plCol is List) {
       for (final raw in plCol) {
         if (raw is! Map) continue;
@@ -534,12 +604,16 @@ class SoundCloudService {
       }
     }
 
+    final bio = user['description']?.toString().trim();
+
     return AddonArtist(
       id: base.id,
       name: base.name,
       artworkURL: base.artworkURL,
+      bio: (bio != null && bio.isNotEmpty) ? bio : null,
       addonId: addonId,
-      topTracks: topTracks,
+      topTracks: orderedTopTracks,
+      albums: albums,
       playlists: playlists,
     );
   }

@@ -37,11 +37,14 @@ import '../player/player_bar.dart';
 enum AddonDetailType { artist, album, playlist }
 
 class AddonDetailScreen extends StatefulWidget {
+  static const String syntheticArtistId = '__synthetic_artist__';
+
   final String id;
   final AddonDetailType type;
   final String addonId;
   final String? initialTitle;
   final String? initialArtwork;
+  final List<Track>? initialTracks;
 
   const AddonDetailScreen({
     super.key,
@@ -50,6 +53,7 @@ class AddonDetailScreen extends StatefulWidget {
     required this.addonId,
     this.initialTitle,
     this.initialArtwork,
+    this.initialTracks,
   });
 
   @override
@@ -83,10 +87,12 @@ class _AddonDetailScreenState extends State<AddonDetailScreen> {
 
   Future<void> _loadDetails() async {
     final addonService = context.read<AddonService>();
-    
+    final artistLabel = AppStrings.of(context).artistLabel;
+
     try {
       if (widget.type == AddonDetailType.album) {
         final album = await addonService.getAlbumDetail(widget.id, addonId: widget.addonId);
+        if (!mounted) return;
         if (album != null) {
           setState(() {
             _title = album.title;
@@ -95,25 +101,71 @@ class _AddonDetailScreenState extends State<AddonDetailScreen> {
             _tracks = album.tracks?.map((at) => _mapToTrack(at)).toList() ?? [];
             _isLoading = false;
           });
+        } else {
+          setState(() => _isLoading = false);
         }
       } else if (widget.type == AddonDetailType.artist) {
-        final artist = await addonService.getArtistDetail(widget.id, addonId: widget.addonId);
-        if (artist != null) {
+        if (widget.id == AddonDetailScreen.syntheticArtistId &&
+            widget.initialTracks != null) {
+          final fallbackTracks = widget.initialTracks!;
           setState(() {
-            _title = artist.name;
-            _subtitle = 'Artist';
-            _bio = artist.bio?.trim();
-            _artwork = artist.artworkURL;
-
-            _tracks = artist.topTracks?.map((at) => _mapToTrack(at)).toList() ?? [];
-            _albums = artist.albums ?? [];
-            _playlists = artist.playlists ?? [];
+            _title = widget.initialTitle;
+            _subtitle = artistLabel;
+            _tracks = fallbackTracks;
+            _artwork = widget.initialArtwork ??
+                fallbackTracks
+                    .map((t) => t.displayImage)
+                    .firstWhere((u) => u.isNotEmpty, orElse: () => '');
             _isLoading = false;
           });
-          _loadFans(artist.name);
+          if ((_title ?? '').trim().isNotEmpty) {
+            _loadFans(_title!.trim());
+          }
+          return;
+        }
+
+        final artist = await addonService.getArtistDetail(widget.id, addonId: widget.addonId);
+        if (!mounted) return;
+        if (artist != null) {
+          final tracks = artist.topTracks?.map((at) => _mapToTrack(at)).toList() ?? [];
+          final albums = artist.albums ?? [];
+          final playlists = artist.playlists ?? [];
+          final artistName = artist.name.isNotEmpty ? artist.name : (widget.initialTitle ?? '');
+
+          setState(() {
+            _title = artistName;
+            _subtitle = artistLabel;
+            _bio = artist.bio?.trim();
+            _artwork = (artist.artworkURL != null && artist.artworkURL!.isNotEmpty)
+                ? artist.artworkURL
+                : widget.initialArtwork;
+            _tracks = tracks;
+            _albums = albums;
+            _playlists = playlists;
+            _isLoading = false;
+          });
+
+          if (tracks.isEmpty && albums.isEmpty && playlists.isEmpty && artistName.isNotEmpty) {
+            _fillArtistTracksFallback(addonService, artistName);
+          }
+          if (artistName.isNotEmpty) {
+            _loadFans(artistName);
+          }
+        } else {
+          final fallbackName = widget.initialTitle?.trim() ?? '';
+          setState(() {
+            _title = fallbackName.isNotEmpty ? fallbackName : _title;
+            _subtitle = artistLabel;
+            _isLoading = false;
+          });
+          if (fallbackName.isNotEmpty) {
+            _fillArtistTracksFallback(addonService, fallbackName);
+            _loadFans(fallbackName);
+          }
         }
       } else if (widget.type == AddonDetailType.playlist) {
         final playlist = await addonService.getPlaylistDetail(widget.id, addonId: widget.addonId);
+        if (!mounted) return;
         if (playlist != null) {
           setState(() {
             _title = playlist.title;
@@ -122,6 +174,8 @@ class _AddonDetailScreenState extends State<AddonDetailScreen> {
             _tracks = playlist.tracks?.map((at) => _mapToTrack(at)).toList() ?? [];
             _isLoading = false;
           });
+        } else {
+          setState(() => _isLoading = false);
         }
       }
     } catch (e) {
@@ -132,6 +186,50 @@ class _AddonDetailScreenState extends State<AddonDetailScreen> {
         });
       }
     }
+  }
+
+  Future<void> _fillArtistTracksFallback(
+    AddonService addonService,
+    String artistName,
+  ) async {
+    final enabledIds = addonService.installedAddons
+        .where((a) => addonService.isAddonEnabled(a.id) && a.supportsSearch)
+        .map((a) => a.id)
+        .take(3)
+        .toList();
+    if (enabledIds.isEmpty) return;
+
+    final results = await Future.wait<AddonSearchResult?>(
+      enabledIds.map(
+        (id) => addonService
+            .search(artistName, addonId: id, limit: 15)
+            .catchError((_) => null),
+      ),
+    );
+    if (!mounted) return;
+
+    final seen = <String>{};
+    final matched = <AddonTrack>[];
+    for (final res in results) {
+      if (res == null) continue;
+      for (final t in res.tracks) {
+        if (!trackMatchesArtist(t, artistName)) continue;
+        final key = '${t.addonId}_${t.id}';
+        if (seen.add(key)) {
+          matched.add(t);
+        }
+      }
+    }
+    if (matched.isEmpty) return;
+    matched.sort((a, b) => (b.playbackCount ?? 0).compareTo(a.playbackCount ?? 0));
+    setState(() {
+      _tracks = matched.map((t) => t.toTrack()).toList();
+      if (_artwork == null || _artwork!.isEmpty) {
+        _artwork = matched
+            .map((t) => t.artworkURL)
+            .firstWhere((u) => u != null && u.isNotEmpty, orElse: () => null);
+      }
+    });
   }
 
   /// Shows the cached "Fans also like" row at once, then refreshes it.
@@ -1202,11 +1300,13 @@ class _AddonDetailScreenState extends State<AddonDetailScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
           children: [
             if (!hasCollections)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 32),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 32),
                 child: Center(
-                  child: Text('No tracks found',
-                      style: TextStyle(color: Colors.white54)),
+                  child: Text(
+                    AppStrings.of(context).noTracksInPlaylist,
+                    style: const TextStyle(color: Colors.white54),
+                  ),
                 ),
               ),
             _buildAlbums(),

@@ -17,6 +17,7 @@ import '../../core/services/settings_service.dart';
 import '../../core/services/download_manager_service.dart';
 import '../../core/models/models.dart';
 import '../../core/utils/app_toast.dart';
+import 'artist_navigation.dart';
 import 'marquee_text.dart';
 import 'track_menu.dart';
 import 'tv_focus_style.dart';
@@ -234,30 +235,57 @@ class TrackListTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Flexible(
-                        child: MarqueeText(
-                          uiStyle == AppUiStyle.monolith
-                              ? track.artist.toUpperCase()
-                              : track.artist,
-                          style: uiStyle == AppUiStyle.monolith
-                              ? MonolithTheme.monoStyle(
-                                  isDark: isDark,
-                                  fontSize: 11,
-                                  color: isCurrentTrack
-                                      ? Theme.of(context)
-                                          .colorScheme
-                                          .primary
-                                          .withValues(alpha: 0.75)
-                                      : MonolithTheme.mutedText(isDark),
-                                )
-                              : TextStyle(
-                                  color: isCurrentTrack
-                                      ? AppTheme.primaryGreen
-                                          .withValues(alpha: 0.7)
-                                      : (isDark
-                                          ? Colors.white54
-                                          : Colors.black54),
-                                ),
-                        ),
+                        child: isSelectionMode
+                            ? MarqueeText(
+                                uiStyle == AppUiStyle.monolith
+                                    ? track.artist.toUpperCase()
+                                    : track.artist,
+                                style: uiStyle == AppUiStyle.monolith
+                                    ? MonolithTheme.monoStyle(
+                                        isDark: isDark,
+                                        fontSize: 11,
+                                        color: isCurrentTrack
+                                            ? Theme.of(context)
+                                                .colorScheme
+                                                .primary
+                                                .withValues(alpha: 0.75)
+                                            : MonolithTheme.mutedText(isDark),
+                                      )
+                                    : TextStyle(
+                                        color: isCurrentTrack
+                                            ? AppTheme.primaryGreen
+                                                .withValues(alpha: 0.7)
+                                            : (isDark
+                                                ? Colors.white54
+                                                : Colors.black54),
+                                      ),
+                              )
+                            : ClickableArtistText(
+                                uiStyle == AppUiStyle.monolith
+                                    ? track.artist.toUpperCase()
+                                    : track.artist,
+                                preferredAddonId: track.addonId,
+                                maxLines: 1,
+                                style: uiStyle == AppUiStyle.monolith
+                                    ? MonolithTheme.monoStyle(
+                                        isDark: isDark,
+                                        fontSize: 11,
+                                        color: isCurrentTrack
+                                            ? Theme.of(context)
+                                                .colorScheme
+                                                .primary
+                                                .withValues(alpha: 0.75)
+                                            : MonolithTheme.mutedText(isDark),
+                                      )
+                                    : TextStyle(
+                                        color: isCurrentTrack
+                                            ? AppTheme.primaryGreen
+                                                .withValues(alpha: 0.7)
+                                            : (isDark
+                                                ? Colors.white54
+                                                : Colors.black54),
+                                      ),
+                              ),
                       ),
                       if (showInfoText &&
                           track.infoText != null &&

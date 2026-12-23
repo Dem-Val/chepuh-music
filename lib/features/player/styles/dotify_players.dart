@@ -11,6 +11,7 @@ import '../../../core/theme/dotify_theme.dart';
 import '../../../core/utils/app_toast.dart';
 import '../../lyrics/lyrics_screen.dart';
 import '../../queue/queue_list.dart';
+import '../../shared/artist_navigation.dart';
 import '../../shared/marquee_text.dart';
 import '../../shared/track_menu.dart';
 import '../../shared/universal_image.dart';
@@ -345,14 +346,14 @@ class DotifyFloatingPlayerBar extends StatelessWidget {
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: track != null ? onExpand : null,
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  MarqueeText(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: track != null ? onExpand : null,
+                                  child: MarqueeText(
                                     track?.title ?? 'ChePuh Music',
                                     style: const TextStyle(
                                       color: Colors.white,
@@ -360,17 +361,32 @@ class DotifyFloatingPlayerBar extends StatelessWidget {
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                  Text(
-                                    track?.artist ?? 'Включи Мою волну',
+                                ),
+                                if (track != null)
+                                  ClickableArtistText(
+                                    track.artist,
                                     maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                    preferredAddonId: track.addonId,
                                     style: const TextStyle(
                                       color: DotifyTheme.inkSecondary,
                                       fontSize: 11.5,
                                     ),
+                                  )
+                                else
+                                  GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: null,
+                                    child: const Text(
+                                      'Включи Мою волну',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: DotifyTheme.inkSecondary,
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
                                   ),
-                                ],
-                              ),
+                              ],
                             ),
                           ),
                           if (track != null) ...[
@@ -856,11 +872,11 @@ class _DotifyDesktopFullscreenPlayerState
                                         ),
                                       ),
                                       const SizedBox(height: 4),
-                                      Text(
+                                      ClickableArtistText(
                                         track.artist,
                                         maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
                                         textAlign: TextAlign.center,
+                                        preferredAddonId: track.addonId,
                                         style: const TextStyle(
                                           color: DotifyTheme.inkSecondary,
                                           fontSize: 15,

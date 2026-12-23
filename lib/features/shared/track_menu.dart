@@ -17,6 +17,7 @@ class TrackMenuAction {
   static const playNext = 'play_next';
   static const startRadio = 'start_radio';
   static const waveByTrack = 'wave_by_track';
+  static const goToArtist = 'go_to_artist';
   static const dislike = 'dislike';
   static const addLibrary = 'add_library';
   static const download = 'download';
@@ -48,6 +49,7 @@ List<PopupMenuEntry<String>> trackMenuItems({
     _item(TrackMenuAction.playNext, Icons.playlist_play, s.playNext),
     _item(TrackMenuAction.startRadio, Icons.radio, s.startRadio),
     _item(TrackMenuAction.waveByTrack, Icons.waves_rounded, s.waveByTrack),
+    _item(TrackMenuAction.goToArtist, Icons.person_outline_rounded, s.goToArtist),
     _item(TrackMenuAction.addLibrary, Icons.library_add, s.addToLibrary),
     if (includeDownload)
       _item(TrackMenuAction.download, Icons.download, s.downloadLabel),
@@ -81,6 +83,9 @@ bool handleTrackMenuAction(BuildContext context, Track track, String action) {
           AppToast.show(context, s.waveLoadFailedHint, isError: true);
         }
       });
+      return true;
+    case TrackMenuAction.goToArtist:
+      openArtistForTrack(context, track);
       return true;
     case TrackMenuAction.dislike:
       player.dislikeTrack(track);
